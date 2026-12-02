@@ -451,3 +451,10 @@ body.team-chart .tree-only { display: none !important; }
   background: var(--panel); color: var(--muted);
 }
 .otoggle:hover { color: var(--text); }
+
+/* ---------------------------------------------------------------- grab to pan */
+#teamTree { cursor: grab; }
+#teamTree .tcard, #teamTree .chip, #teamTree .orepo, #teamTree .oav { cursor: default; }
+#teamTree .thead, #teamTree .ohead, #teamTree [draggable="true"] { cursor: grab; }
+#teamTree button, #teamTree select { cursor: pointer; }
+#teamTree.panning, #teamTree.panning * { cursor: grabbing !important; user-select: none; }

@@ -1431,6 +1431,53 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// ---------------------------------------------------------------- grab-to-pan the team views
+// Left-drag on any non-interactive part of the Teams panel scrolls it; middle-drag works anywhere.
+// Draggable items (team headers, chips, avatars) keep their own drag and drop.
+const PAN_IGNORE = '[draggable="true"], button, select, input, textarea, a, label';
+let pan = null;
+let suppressClick = false;
+
+document.addEventListener('mousedown', (e) => {
+  const el = elOf(e.target);
+  const tree = el?.closest('#teamTree');
+  if (!tree || (e.button !== 0 && e.button !== 1)) return;
+  if (e.button === 0 && el.closest(PAN_IGNORE)) return;
+  if (tree.scrollWidth <= tree.clientWidth && tree.scrollHeight <= tree.clientHeight) return;
+  e.preventDefault(); // no text selection, no middle-click autoscroll
+  pan = { tree, x: e.clientX, y: e.clientY, left: tree.scrollLeft, top: tree.scrollTop, moved: false };
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!pan) return;
+  const dx = e.clientX - pan.x;
+  const dy = e.clientY - pan.y;
+  if (!pan.moved && Math.hypot(dx, dy) < 4) return;
+  if (!pan.moved) {
+    pan.moved = true;
+    pan.tree.classList.add('panning');
+  }
+  pan.tree.scrollLeft = pan.left - dx;
+  pan.tree.scrollTop = pan.top - dy;
+});
+
+window.addEventListener('mouseup', () => {
+  if (!pan) return;
+  if (pan.moved) {
+    pan.tree.classList.remove('panning');
+    suppressClick = true; // the click that ends a pan must not select or clear anything
+    setTimeout(() => { suppressClick = false; }, 0);
+  }
+  pan = null;
+});
+
+window.addEventListener('click', (e) => {
+  if (!suppressClick) return;
+  suppressClick = false;
+  e.stopPropagation();
+  e.preventDefault();
+}, true);
+
 // Ctrl + mouse wheel zooms the org chart.
 document.addEventListener('wheel', (e) => {
   if (S.teamView !== 'chart' || !(e.ctrlKey || e.metaKey) || !elOf(e.target)?.closest('#teamTree')) return;
