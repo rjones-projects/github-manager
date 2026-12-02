@@ -1,0 +1,8 @@
+node_modules/
+
+# Terraform working files
+terraform/.terraform/
+terraform/tfplan
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/.terraform.tfstate.lock.info

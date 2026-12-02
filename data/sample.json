@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "settings": { "owner": "" },
+  "members": [
+    { "login": "jdoe", "name": "Jane Doe", "orgRole": "admin" },
+    { "login": "mlee", "name": "Min Lee", "orgRole": "member" },
+    { "login": "apatel", "name": "Arjun Patel", "orgRole": "member" },
+    { "login": "kfischer", "name": "Katrin Fischer", "orgRole": "member" },
+    { "login": "oadeyemi", "name": "Ola Adeyemi", "orgRole": "member" },
+    { "login": "sgarcia", "name": "Sofia Garcia", "orgRole": "member" },
+    { "login": "tnguyen", "name": "Tuan Nguyen", "orgRole": "member" },
+    { "login": "rbrown", "name": "Rachel Brown", "orgRole": "member" },
+    { "login": "hsato", "name": "Hiro Sato", "orgRole": "member" }
+  ],
+  "repos": [
+    { "key": "handbook", "name": "handbook", "description": "Engineering handbook", "visibility": "internal" },
+    { "key": "infra-modules", "name": "infra-modules", "description": "Shared Terraform modules", "visibility": "private" },
+    { "key": "api-gateway", "name": "api-gateway", "description": "Edge API gateway", "visibility": "private" },
+    { "key": "ci-templates", "name": "ci-templates", "description": "Reusable CI workflows", "visibility": "internal" },
+    { "key": "observability", "name": "observability", "description": "Dashboards and alerts", "visibility": "private" },
+    { "key": "web-portal", "name": "web-portal", "description": "Customer web portal", "visibility": "public" },
+    { "key": "design-system", "name": "design-system", "description": "UI component library", "visibility": "internal" },
+    { "key": "data-pipelines", "name": "data-pipelines", "description": "Batch and streaming jobs", "visibility": "private" },
+    { "key": "legacy-billing", "name": "legacy-billing", "description": "Old billing system", "visibility": "private", "archived": true }
+  ],
+  "teams": [
+    {
+      "key": "engineering", "name": "Engineering", "description": "All engineers", "privacy": "closed", "parent": null,
+      "members": [{ "login": "jdoe", "role": "maintainer" }],
+      "repos": [{ "repo": "handbook", "permission": "pull" }]
+    },
+    {
+      "key": "platform", "name": "Platform", "description": "Platform engineering", "privacy": "closed", "parent": "engineering",
+      "members": [
+        { "login": "mlee", "role": "maintainer" },
+        { "login": "apatel", "role": "member" },
+        { "login": "tnguyen", "role": "member" }
+      ],
+      "repos": [
+        { "repo": "infra-modules", "permission": "admin" },
+        { "repo": "api-gateway", "permission": "push" },
+        { "repo": "ci-templates", "permission": "maintain" }
+      ]
+    },
+    {
+      "key": "sre", "name": "SRE", "description": "Site reliability", "privacy": "closed", "parent": "platform",
+      "members": [
+        { "login": "tnguyen", "role": "maintainer" },
+        { "login": "rbrown", "role": "member" }
+      ],
+      "repos": [{ "repo": "observability", "permission": "admin" }]
+    },
+    {
+      "key": "frontend", "name": "Frontend", "description": "Web and design system", "privacy": "closed", "parent": "engineering",
+      "members": [
+        { "login": "sgarcia", "role": "maintainer" },
+        { "login": "oadeyemi", "role": "member" }
+      ],
+      "repos": [
+        { "repo": "web-portal", "permission": "push" },
+        { "repo": "design-system", "permission": "push" }
+      ]
+    },
+    {
+      "key": "security", "name": "Security", "description": "Security reviewers", "privacy": "closed", "parent": null,
+      "members": [{ "login": "kfischer", "role": "maintainer" }],
+      "repos": [
+        { "repo": "infra-modules", "permission": "pull" },
+        { "repo": "api-gateway", "permission": "triage" }
+      ]
+    },
+    {
+      "key": "data", "name": "Data", "description": "Data engineering", "privacy": "secret", "parent": null,
+      "members": [
+        { "login": "oadeyemi", "role": "member" },
+        { "login": "rbrown", "role": "maintainer" }
+      ],
+      "repos": [{ "repo": "data-pipelines", "permission": "push" }]
+    }
+  ]
+}

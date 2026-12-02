@@ -1,0 +1,14 @@
+{
+  "name": "group-repo-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Drag-and-drop UI for managing GitHub teams, members and repository access, applied with the GitHub Terraform provider.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

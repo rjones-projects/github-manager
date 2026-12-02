@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Group Repo Manager</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%232f6feb'/><path d='M4 5h3v3H4zM9 5h3v3H9zM6.5 10h3v3h-3z' fill='white'/></svg>">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><rect width="16" height="16" rx="4" fill="var(--accent)"/><path d="M4 4h3v3H4zM9 4h3v3H9zM6.5 9.5h3v3h-3z" fill="#fff"/><path d="M5.5 7v1.5h5V7M8 8.5v1" stroke="#fff" stroke-width=".8" fill="none"/></svg>
+      <span>Group Repo Manager</span>
+    </div>
+    <button class="org-pill" data-action="edit-org" title="Change organization">
+      <span class="muted">org</span> <b id="orgName">—</b>
+    </button>
+    <div id="statusPills" class="pills"></div>
+    <div class="spacer"></div>
+    <div class="btn-group">
+      <button class="icon-btn" data-action="undo" title="Undo (Ctrl+Z)" aria-label="Undo">
+        <svg viewBox="0 0 16 16" width="16" height="16"><path d="M5 3 2 6l3 3M2.5 6H10a4 4 0 0 1 0 8H7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button class="icon-btn" data-action="redo" title="Redo (Ctrl+Y)" aria-label="Redo">
+        <svg viewBox="0 0 16 16" width="16" height="16"><path d="m11 3 3 3-3 3M13.5 6H6a4 4 0 0 0 0 8h3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <button data-action="import">Import from GitHub</button>
+    <button data-action="save" id="saveBtn">Save</button>
+    <button data-action="plan" id="planBtn">Plan</button>
+    <button data-action="apply" id="applyBtn" class="primary">Apply</button>
+  </header>
+
+  <main class="board" id="board">
+    <section class="col col-side" data-col="member">
+      <div class="col-head">
+        <h2>Members <span class="count" id="memberCount"></span></h2>
+        <button class="icon-btn" data-action="add-member" title="Add member" aria-label="Add member">+</button>
+      </div>
+      <input class="search" data-filter="member" placeholder="Filter members…" aria-label="Filter members">
+      <div class="list" id="memberList"></div>
+      <div class="col-foot">Drag onto a team · Ctrl-click to select several</div>
+    </section>
+
+    <section class="col col-teams">
+      <div class="col-head">
+        <h2>Teams <span class="count" id="teamCount"></span></h2>
+        <div class="team-tools">
+          <input class="search small" data-filter="team" placeholder="Filter teams…" aria-label="Filter teams">
+          <label class="toggle" title="Show access inherited from parent teams"><input type="checkbox" id="showInherited" checked> Inherited</label>
+          <label class="toggle" title="Hide member and repository chips"><input type="checkbox" id="compact"> Compact</label>
+          <button class="ghost" data-action="expand-all">Expand</button>
+          <button class="ghost" data-action="collapse-all">Collapse</button>
+          <button class="primary-soft" data-action="add-team">+ Team</button>
+        </div>
+      </div>
+      <div class="root-drop" data-drop="root">Drop a team here to make it top-level</div>
+      <div class="tree" id="teamTree"></div>
+    </section>
+
+    <section class="col col-side" data-col="repo">
+      <div class="col-head">
+        <h2>Repositories <span class="count" id="repoCount"></span></h2>
+        <button class="icon-btn" data-action="add-repo" title="Add repository" aria-label="Add repository">+</button>
+      </div>
+      <input class="search" data-filter="repo" placeholder="Filter repositories…" aria-label="Filter repositories">
+      <label class="default-perm">Permission when dropped
+        <select id="defaultPerm"></select>
+      </label>
+      <div class="list" id="repoList"></div>
+      <div class="col-foot">Drag onto a team to grant access</div>
+    </section>
+  </main>
+
+  <section class="drawer" id="drawer">
+    <div class="drawer-tabs" role="tablist">
+      <button role="tab" data-tab="inspector">Inspector</button>
+      <button role="tab" data-tab="changes">Changes <span class="badge" id="changeCount"></span></button>
+      <button role="tab" data-tab="terraform">Terraform <span class="badge" id="tfBadge"></span></button>
+      <button role="tab" data-tab="code">Generated code</button>
+      <div class="spacer"></div>
+      <button class="icon-btn" data-action="toggle-drawer" title="Show/hide panel" aria-label="Show or hide panel" id="drawerToggle">▾</button>
+    </div>
+    <div class="drawer-body" id="drawerBody"></div>
+  </section>
+
+  <div class="trash" data-drop="trash">
+    <svg viewBox="0 0 16 16" width="18" height="18"><path d="M3 4h10M6 4V2.5h4V4M4.5 4l.7 9.5h5.6l.7-9.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+    Drop here to remove
+  </div>
+
+  <dialog id="dlg"></dialog>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
