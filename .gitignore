@@ -1,11 +1,8 @@
 node_modules/
 
-# Terraform working files
-terraform/.terraform/
-terraform/tfplan
-terraform/*.tfstate
-terraform/*.tfstate.*
-terraform/.terraform.tfstate.lock.info
+# Local org data and generated Terraform (contain real member logins and state)
+data/org.json
+terraform/
 
 # Editor settings
 .vscode/
