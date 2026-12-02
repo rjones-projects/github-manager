@@ -6,3 +6,6 @@ terraform/tfplan
 terraform/*.tfstate
 terraform/*.tfstate.*
 terraform/.terraform.tfstate.lock.info
+
+# Editor settings
+.vscode/
