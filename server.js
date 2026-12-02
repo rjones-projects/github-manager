@@ -1,4 +1,4 @@
-// Group Repo Manager: local server (no dependencies).
+// IDP GitHub Manager: local server (no dependencies).
 //   node server.js   ->  http://127.0.0.1:4300
 
 import http from 'node:http';
@@ -299,7 +299,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   const { source } = getToken();
-  console.log(`Group Repo Manager running at http://${HOST}:${PORT}`);
+  console.log(`IDP GitHub Manager running at http://${HOST}:${PORT}`);
   console.log(`  Terraform: ${TF_VERSION || 'NOT FOUND'}   folder: ${TF_DIR}`);
   console.log(`  GitHub token: ${source || 'none (set GITHUB_TOKEN or run "gh auth login")'}`);
 });

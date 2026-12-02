@@ -101,7 +101,7 @@ button.ghost:hover { color: var(--text); }
 /* ---------------------------------------------------------------- board */
 .board {
   display: grid;
-  grid-template-columns: minmax(220px, 270px) 1fr minmax(230px, 290px);
+  grid-template-columns: minmax(220px, 270px) minmax(0, 1fr) minmax(230px, 290px);
   gap: 12px;
   padding: 12px;
   min-height: 0;
@@ -111,7 +111,7 @@ button.ghost:hover { color: var(--text); }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   display: flex; flex-direction: column;
-  min-height: 0;
+  min-height: 0; min-width: 0;
   box-shadow: var(--shadow);
 }
 .col-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; flex-wrap: wrap; }
@@ -357,6 +357,97 @@ dialog::backdrop { background: rgba(10, 14, 20, .45); }
 @keyframes tin { from { transform: translateY(8px); opacity: 0; } }
 
 @media (max-width: 1100px) {
-  .board { grid-template-columns: 220px 1fr 230px; }
+  .board { grid-template-columns: 220px minmax(0, 1fr) 230px; }
   .insp { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------------------------------------------------------------- view toggle */
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 8px; padding: 2px; background: var(--panel-2); }
+.seg button { border: none; background: transparent; padding: 3px 10px; border-radius: 6px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.seg button[aria-pressed=true] { background: var(--panel); color: var(--text); box-shadow: var(--shadow); }
+.zoom { display: inline-flex; align-items: center; gap: 2px; }
+.zoom-label { font-size: 11.5px; color: var(--muted); min-width: 38px; text-align: center; font-variant-numeric: tabular-nums; }
+.chart-only { display: none !important; }
+body.team-chart .chart-only { display: inline-flex !important; }
+body.team-chart .tree-only { display: none !important; }
+
+/* ---------------------------------------------------------------- org chart */
+.tree.is-chart { padding: 0; }
+.org { --line: var(--border-strong); --gap: 22px; padding: 18px 16px 40px; width: max-content; min-width: 100%; }
+.org ul { list-style: none; margin: 0; padding: var(--gap) 0 0; display: flex; justify-content: center; position: relative; }
+/* top-level teams stack vertically, one org tree per row, so the chart stays readable */
+.org ul.org-root { padding-top: 0; gap: 34px; flex-direction: column; align-items: flex-start; }
+.org ul.org-root > li { padding-bottom: 34px; border-bottom: 1px dashed var(--border); width: 100%; }
+.org ul.org-root > li:last-child { border-bottom: 0; }
+.org li { position: relative; padding: var(--gap) 6px 0; display: flex; flex-direction: column; align-items: center; }
+.org ul.org-root > li { padding-top: 0; }
+
+/* connectors: a horizontal bar across siblings, a drop to each child, a drop from each parent */
+.org li::before, .org li::after {
+  content: ""; position: absolute; top: 0; right: 50%; width: 50%; height: var(--gap);
+  border-top: 2px solid var(--line);
+}
+.org li::after { right: auto; left: 50%; border-left: 2px solid var(--line); }
+.org li:first-child::before, .org li:last-child::after { border: 0 none; }
+.org li:last-child::before { border-right: 2px solid var(--line); border-radius: 0 8px 0 0; }
+.org li:first-child::after { border-radius: 8px 0 0 0; }
+.org li:only-child { padding-top: 0; }
+.org li:only-child::before, .org li:only-child::after { display: none; }
+.org ul ul::before { content: ""; position: absolute; top: 0; left: 50%; height: var(--gap); border-left: 2px solid var(--line); }
+.org ul.org-root > li::before, .org ul.org-root > li::after { display: none; }
+
+/* leaf children stacked vertically, hanging from a spine at the parent card's left edge */
+.org ul.stack {
+  flex-direction: column; align-items: stretch; gap: 8px;
+  width: 224px; padding: 10px 0 0 34px;
+}
+.org ul.stack::before { display: none; }
+.org ul.stack > li { padding: 0; align-items: stretch; width: 100%; }
+.org ul.stack > li::before {
+  display: block; top: 22px; left: -18px; right: auto; width: 16px; height: 0;
+  border: 0; border-top: 2px solid var(--line); border-radius: 0;
+}
+/* spine: through the whole card, except the last, which stops at its elbow */
+.org ul.stack > li::after {
+  display: block; left: -18px; right: auto; top: -8px; bottom: 0; width: 0; height: auto;
+  border: 0; border-left: 2px solid var(--line); border-radius: 0;
+}
+.org ul.stack > li:first-child::after { top: -10px; }
+.org ul.stack > li:last-child::after { bottom: auto; height: 30px; }
+
+.ocard {
+  width: 190px; margin: 0; padding: 0 0 6px; text-align: left; position: relative;
+  border-top: 3px solid var(--accent);
+}
+.ocard.rel-inherited { border-top-style: dashed; }
+.ohead { display: flex; align-items: center; gap: 5px; padding: 7px 9px 2px; cursor: grab; }
+.ohead .tname { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.ohead .tactions button { padding: 1px 4px; }
+.ometa { display: flex; gap: 10px; padding: 0 9px; font-size: 11px; color: var(--muted); }
+.obody { padding: 6px 9px 0; display: grid; gap: 6px; }
+.oavs { display: flex; align-items: center; padding-left: 4px; min-height: 22px; }
+.oav { margin-left: -5px; border-radius: 50%; cursor: grab; box-shadow: 0 0 0 2px var(--panel); display: inline-flex; }
+.oav .av.sm { width: 22px; height: 22px; font-size: 8.5px; }
+.oav.maint { box-shadow: 0 0 0 2px var(--purple); }
+.oav.sel-rel { box-shadow: 0 0 0 2px var(--accent); position: relative; z-index: 1; }
+.omore { font-size: 11px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
+.orepos { display: flex; flex-direction: column; gap: 2px; }
+.orepo {
+  font-size: 11.5px; display: flex; align-items: center; gap: 6px; padding: 1px 4px; border-radius: 5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: grab;
+}
+.orepo:hover { background: var(--panel-2); }
+.orepo.sel-rel { background: var(--accent-soft); }
+.orepos .omore { margin-left: 4px; }
+.pdot { width: 8px; height: 8px; border-radius: 50%; flex: none; padding: 0; border: 0; }
+.pdot.perm-pull { background: var(--border-strong); }
+.pdot.perm-triage { background: #3b6ea8; }
+.pdot.perm-push { background: var(--ok); }
+.pdot.perm-maintain { background: var(--warn); }
+.pdot.perm-admin { background: var(--danger); }
+.otoggle {
+  position: absolute; left: 50%; bottom: -11px; transform: translateX(-50%); z-index: 2;
+  font-size: 10.5px; padding: 0 7px; line-height: 18px; border-radius: 999px;
+  background: var(--panel); color: var(--muted);
+}
+.otoggle:hover { color: var(--text); }

@@ -70,3 +70,9 @@ test('plan summary parsing', () => {
   assert.deepEqual(parsePlanSummary('Plan: 2 to add, 0 to change, 1 to destroy.'), { import: 0, add: 2, change: 0, destroy: 1, noChanges: false });
   assert.equal(parsePlanSummary('No changes. Your infrastructure matches the configuration.').noChanges, true);
 });
+
+test("enterprise managed user logins are accepted", async () => {
+  const { normalizeModel: n, validateModel: v } = await import("../lib/model.js");
+  const m = n({ members: [{ login: "jane-doe_voda" }] });
+  assert.deepEqual(v(m), []);
+});

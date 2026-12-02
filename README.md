@@ -1,4 +1,4 @@
-# Group Repo Manager
+# IDP GitHub Manager
 
 A local web UI for managing GitHub organization **teams**, **members** and **repository access** with drag and drop. Every change is applied through the [GitHub Terraform provider](https://registry.terraform.io/providers/integrations/github/latest/docs) (`integrations/github`), so GitHub only changes when you plan and apply.
 
@@ -23,6 +23,13 @@ There are no npm dependencies. The first run shows sample data so you can try th
 | **Members** (left) | Organization members. Ctrl-click to select several, then drag them all at once. |
 | **Teams** (centre) | The team hierarchy as nested cards, each showing its people and repository grants. |
 | **Repositories** (right) | Repositories. Pick the default permission for drops at the top. |
+
+The **Tree / Org chart** toggle at the top of the Teams column switches between two layouts:
+
+- **Tree**: nested cards with every member and repository grant, permission dropdowns and inherited access.
+- **Org chart**: a top-down chart, one row per top-level team. Each card shows member avatars (maintainers ringed in purple) and its strongest repository grants, colour-coded by permission. When all of a team's children are leaf teams, they stack vertically to keep the chart narrow. Use **−/+**, **Fit** or Ctrl + mouse wheel to zoom.
+
+Both views support the same drag and drop, and the app remembers which one you used last.
 
 Drag and drop:
 

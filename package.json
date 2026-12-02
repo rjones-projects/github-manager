@@ -1,5 +1,5 @@
 {
-  "name": "group-repo-manager",
+  "name": "idp-github-manager",
   "version": "0.1.0",
   "private": true,
   "description": "Drag-and-drop UI for managing GitHub teams, members and repository access, applied with the GitHub Terraform provider.",

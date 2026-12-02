@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Group Repo Manager</title>
+  <title>IDP GitHub Manager</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%232f6feb'/><path d='M4 5h3v3H4zM9 5h3v3H9zM6.5 10h3v3h-3z' fill='white'/></svg>">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -11,7 +11,7 @@
   <header class="topbar">
     <div class="brand">
       <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><rect width="16" height="16" rx="4" fill="var(--accent)"/><path d="M4 4h3v3H4zM9 4h3v3H9zM6.5 9.5h3v3h-3z" fill="#fff"/><path d="M5.5 7v1.5h5V7M8 8.5v1" stroke="#fff" stroke-width=".8" fill="none"/></svg>
-      <span>Group Repo Manager</span>
+      <span>IDP GitHub Manager</span>
     </div>
     <button class="org-pill" data-action="edit-org" title="Change organization">
       <span class="muted">org</span> <b id="orgName">—</b>
@@ -46,9 +46,23 @@
     <section class="col col-teams">
       <div class="col-head">
         <h2>Teams <span class="count" id="teamCount"></span></h2>
+        <div class="seg" role="group" aria-label="Team view">
+          <button data-action="team-view" data-key="tree" title="Nested list with full details">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 3h6M5 8h8M5 13h8M3 4v9M3 8h2M3 13h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> Tree
+          </button>
+          <button data-action="team-view" data-key="chart" title="Top-down org chart">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="10.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="10" y="10.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 5.5V8M3.5 10.5V8h9v2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg> Org chart
+          </button>
+        </div>
         <div class="team-tools">
+          <span class="zoom chart-only" role="group" aria-label="Zoom">
+            <button class="icon-btn" data-action="zoom-out" title="Zoom out (Ctrl + wheel)" aria-label="Zoom out">−</button>
+            <span id="zoomLabel" class="zoom-label">100%</span>
+            <button class="icon-btn" data-action="zoom-in" title="Zoom in (Ctrl + wheel)" aria-label="Zoom in">+</button>
+            <button class="ghost" data-action="zoom-fit" title="Fit the chart to the panel">Fit</button>
+          </span>
           <input class="search small" data-filter="team" placeholder="Filter teams…" aria-label="Filter teams">
-          <label class="toggle" title="Show access inherited from parent teams"><input type="checkbox" id="showInherited" checked> Inherited</label>
+          <label class="toggle tree-only" title="Show access inherited from parent teams"><input type="checkbox" id="showInherited" checked> Inherited</label>
           <label class="toggle" title="Hide member and repository chips"><input type="checkbox" id="compact"> Compact</label>
           <button class="ghost" data-action="expand-all">Expand</button>
           <button class="ghost" data-action="collapse-all">Collapse</button>

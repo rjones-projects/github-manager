@@ -1,4 +1,4 @@
-// Group Repo Manager: client (vanilla JS, no build step).
+// IDP GitHub Manager: client (vanilla JS, no build step).
 
 const PERMS = ['pull', 'triage', 'push', 'maintain', 'admin'];
 const PERM_LABEL = { pull: 'Read', triage: 'Triage', push: 'Write', maintain: 'Maintain', admin: 'Admin' };
@@ -24,6 +24,8 @@ const S = {
   filters: { member: '', repo: '', team: '' },
   showInherited: true,
   compact: false,
+  teamView: localStorage.getItem('grm.teamView') === 'chart' ? 'chart' : 'tree',
+  zoom: Number(localStorage.getItem('grm.zoom')) || 1,
   defaultPerm: localStorage.getItem('grm.defaultPerm') || 'push',
   drawerTab: 'inspector',
   drawerOpen: localStorage.getItem('grm.drawer') !== 'closed',
@@ -407,9 +409,90 @@ function renderTeams() {
       }
     }
   }
-  const roots = S.ix.children.get(null) || [];
-  const html = roots.filter((k) => !f || visible.has(k)).map((k) => teamNode(k, f ? visible : null)).join('');
-  $('#teamTree').innerHTML = html || `<div class="empty-tree">${f ? 'No teams match.' : 'No teams yet. Click <b>+ Team</b> or import your organization.'}</div>`;
+  const roots = (S.ix.children.get(null) || []).filter((k) => !f || visible.has(k));
+  const chart = S.teamView === 'chart';
+  for (const b of $$('[data-action=team-view]')) b.setAttribute('aria-pressed', String(b.dataset.key === S.teamView));
+  document.body.classList.toggle('team-chart', chart);
+  $('#zoomLabel').textContent = `${Math.round(S.zoom * 100)}%`;
+  const tree = $('#teamTree');
+  tree.classList.toggle('is-chart', chart);
+  let html;
+  if (!roots.length) html = '';
+  else if (chart) {
+    html = `<div class="org" style="zoom:${S.zoom}"><ul class="org-root">${roots.map((k) => chartNode(k, f ? visible : null)).join('')}</ul></div>`;
+  } else html = roots.map((k) => teamNode(k, f ? visible : null)).join('');
+  tree.innerHTML = html || `<div class="empty-tree">${f ? 'No teams match.' : 'No teams yet. Click <b>+ Team</b> or import your organization.'}</div>`;
+}
+
+// ---------------------------------------------------------------- org chart view
+
+const AV_STACK = 6;
+const REPO_PEEK = 3;
+
+function chartNode(key, visible) {
+  const t = teamOf(key);
+  const kids = (S.ix.children.get(key) || []).filter((k) => !visible || visible.has(k));
+  const collapsed = S.collapsed.has(key) && !visible;
+  const rel = S.rel?.teams.get(key);
+  const cls = [S.sel?.type === 'team' && S.sel.key === key ? 'selected' : '', rel ? `rel-${rel}` : ''].join(' ');
+  const selMember = S.sel?.type === 'member' ? lc(S.sel.key) : null;
+  const selRepo = S.sel?.type === 'repo' ? S.sel.key : null;
+
+  const members = [...t.members].sort((a, b) => (a.role === b.role ? a.login.localeCompare(b.login) : a.role === 'maintainer' ? -1 : 1));
+  const avs = members.slice(0, AV_STACK).map((m) => `
+    <span class="oav ${m.role === 'maintainer' ? 'maint' : ''} ${selMember === lc(m.login) ? 'sel-rel' : ''}" draggable="true" data-drag="membership" data-team="${esc(key)}" data-key="${esc(m.login)}" data-select="member" title="${esc(m.login)}${m.role === 'maintainer' ? ' (maintainer)' : ''}. Drag to move, Ctrl to copy">${avatar(m.login, 'sm')}</span>`).join('');
+  const moreMembers = members.length > AV_STACK ? `<span class="omore" title="${esc(members.slice(AV_STACK).map((m) => m.login).join(', '))}">+${members.length - AV_STACK}</span>` : '';
+
+  const repos = [...t.repos].sort((a, b) => rank(b.permission) - rank(a.permission));
+  const repoPeek = repos.slice(0, REPO_PEEK).map((g) => `
+    <span class="orepo ${selRepo === g.repo ? 'sel-rel' : ''}" draggable="true" data-drag="teamrepo" data-team="${esc(key)}" data-key="${esc(g.repo)}" data-select="repo" title="${esc(repoOf(g.repo)?.name || g.repo)}: ${PERM_LABEL[g.permission]}. Drag to move, Ctrl to copy">
+      <i class="pdot perm-${g.permission}"></i>${esc(repoOf(g.repo)?.name || g.repo)}</span>`).join('');
+  const moreRepos = repos.length > REPO_PEEK ? `<span class="omore" title="${esc(repos.slice(REPO_PEEK).map((g) => repoOf(g.repo)?.name || g.repo).join(', '))}">+${repos.length - REPO_PEEK} more</span>` : '';
+
+  const body = S.compact ? '' : `
+    <div class="obody">
+      <div class="oavs">${avs}${moreMembers}${!members.length ? '<span class="drop-hint">No members</span>' : ''}</div>
+      ${repos.length ? `<div class="orepos">${repoPeek}${moreRepos}</div>` : ''}
+    </div>`;
+
+  // When every child is a leaf, stack them vertically to keep the chart narrow.
+  const stack = kids.length > 1 && kids.every((k) => !(S.ix.children.get(k) || []).some((c) => !visible || visible.has(c)));
+
+  return `<li>
+    <div class="tcard ocard ${cls}" data-drop="team" data-key="${esc(key)}" data-select="team">
+      <div class="ohead" draggable="true" data-drag="team" data-key="${esc(key)}" title="${esc(t.name)}${t.description ? `: ${esc(t.description)}` : ''}. Drag onto another team to nest it">
+        <span class="tname">${esc(t.name)}</span>
+        ${t.privacy === 'secret' ? '<span class="tag secret">secret</span>' : ''}
+        ${!t.imported ? '<span class="tag new">new</span>' : ''}
+        <span class="tactions">
+          <button data-action="add-child" data-key="${esc(key)}" title="Add child team">＋</button>
+          <button data-action="edit-team" data-key="${esc(key)}" title="Edit team">✎</button>
+        </span>
+      </div>
+      <div class="ometa"><span title="Direct members">👤 ${t.members.length}</span><span title="Direct repository grants">▣ ${t.repos.length}</span></div>
+      ${body}
+      ${kids.length ? `<button class="otoggle" data-action="toggle-collapse" data-key="${esc(key)}" title="${collapsed ? 'Show' : 'Hide'} child teams">${collapsed ? `▸ ${kids.length} team${kids.length > 1 ? 's' : ''}` : '▾'}</button>` : ''}
+    </div>
+    ${kids.length && !collapsed ? `<ul class="${stack ? 'stack' : ''}">${kids.map((k) => chartNode(k, visible)).join('')}</ul>` : ''}
+  </li>`;
+}
+
+function setZoom(z) {
+  S.zoom = Math.min(1.5, Math.max(0.3, Math.round(z * 100) / 100));
+  localStorage.setItem('grm.zoom', String(S.zoom));
+  const org = $('#teamTree .org');
+  if (org) org.style.zoom = S.zoom;
+  $('#zoomLabel').textContent = `${Math.round(S.zoom * 100)}%`;
+}
+
+function zoomToFit() {
+  const tree = $('#teamTree');
+  const org = $('.org', tree);
+  if (!org) return;
+  org.style.zoom = 1;
+  const w = org.scrollWidth;
+  const h = org.scrollHeight;
+  setZoom(Math.min(1, (tree.clientWidth - 8) / w, Math.max((tree.clientHeight - 8) / h, 0.5)));
 }
 
 function teamNode(key, visible) {
@@ -798,7 +881,9 @@ const confirmDialog = (title, html, submit = 'Confirm', danger = true) => openFo
 
 // ================================================================ actions
 
-const LOGIN_RE = /^[A-Za-z0-9-]{1,39}$/;
+const ORG_RE = /^[A-Za-z0-9-]{1,39}$/;
+// Enterprise managed users have an underscore suffix, e.g. "jane-doe_acme".
+const LOGIN_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
 
 function teamParentOptions(excludeKey) {
@@ -986,7 +1071,7 @@ async function importOrg() {
     intro: 'Loads teams, members, repositories and team access from the organization. It replaces the current working model; nothing is saved until you click Save. You can undo this.',
     fields: [{ name: 'owner', label: 'Organization', value: S.model.settings.owner }],
     submit: 'Import',
-    validate: (x) => (!LOGIN_RE.test(x.owner) ? 'Enter a valid organization name.' : undefined),
+    validate: (x) => (!ORG_RE.test(x.owner) ? 'Enter a valid organization name.' : undefined),
   });
   if (!v) return;
   toast(`Importing ${v.owner}…`);
@@ -1013,7 +1098,7 @@ async function editOrg() {
   const v = await openForm({
     title: 'GitHub organization',
     fields: [{ name: 'owner', label: 'Organization login', value: S.model.settings.owner, hint: 'Terraform runs against this organization.' }],
-    validate: (x) => (!LOGIN_RE.test(x.owner) ? 'Enter a valid organization name.' : undefined),
+    validate: (x) => (!ORG_RE.test(x.owner) ? 'Enter a valid organization name.' : undefined),
   });
   if (v) mutate((m) => { m.settings.owner = v.owner; });
 }
@@ -1078,6 +1163,16 @@ document.addEventListener('click', async (e) => {
       case 'collapse-all':
         for (const t of S.model.teams) if ((S.ix.children.get(t.key) || []).length) S.collapsed.add(t.key);
         return renderTeams();
+      case 'team-view':
+        if (S.teamView === key) return;
+        S.teamView = key;
+        localStorage.setItem('grm.teamView', key);
+        renderTeams();
+        if (key === 'chart') zoomToFit();
+        return;
+      case 'zoom-in': return setZoom(S.zoom + 0.1);
+      case 'zoom-out': return setZoom(S.zoom - 0.1);
+      case 'zoom-fit': return zoomToFit();
       case 'toggle-role':
         return mutate((m) => {
           const x = m.teams.find((t) => t.key === team).members.find((y) => lc(y.login) === lc(key));
@@ -1335,6 +1430,13 @@ document.addEventListener('keydown', (e) => {
     render();
   }
 });
+
+// Ctrl + mouse wheel zooms the org chart.
+document.addEventListener('wheel', (e) => {
+  if (S.teamView !== 'chart' || !(e.ctrlKey || e.metaKey) || !elOf(e.target)?.closest('#teamTree')) return;
+  e.preventDefault();
+  setZoom(S.zoom * (e.deltaY < 0 ? 1.1 : 1 / 1.1));
+}, { passive: false });
 
 window.addEventListener('beforeunload', (e) => {
   if (S.model && isDirty()) e.preventDefault();
