@@ -6,17 +6,20 @@
   --border-strong: #c5cad3;
   --text: #1c2128;
   --muted: #646d7a;
-  --accent: #2f6feb;
-  --accent-soft: #e7efff;
-  --accent-text: #1d4fbf;
-  --danger: #c93c37;
-  --danger-soft: #fdecea;
+  /* Vodafone palette: red #e60000, dark grey #25282b */
+  --brand: #e60000;
+  --brand-bar: #25282b;
+  --accent: #e60000;
+  --accent-soft: #fdeaea;
+  --accent-text: #b80000;
+  --danger: #990000;
+  --danger-soft: #f6e3e3;
   --ok: #1f883d;
   --ok-soft: #e6f4ea;
   --warn: #9a6700;
   --warn-soft: #fff4d6;
-  --purple: #7a4fd6;
-  --purple-soft: #f1ebff;
+  --purple: #5e2750;
+  --purple-soft: #f3e8f0;
   --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
   --shadow-lg: 0 10px 30px rgba(16, 24, 40, .18);
   --radius: 10px;
@@ -33,17 +36,18 @@
     --border-strong: #3d4653;
     --text: #e6e9ee;
     --muted: #8d96a3;
-    --accent: #4d8cff;
-    --accent-soft: #1a2a48;
-    --accent-text: #8fb5ff;
-    --danger: #f26d66;
+    --brand-bar: #1b1d20;
+    --accent: #ff3333;
+    --accent-soft: #3a1717;
+    --accent-text: #ff8080;
+    --danger: #ff6b6b;
     --danger-soft: #3a1d1c;
     --ok: #46c06a;
     --ok-soft: #173322;
     --warn: #e0b341;
     --warn-soft: #362c12;
-    --purple: #b493ff;
-    --purple-soft: #2a2141;
+    --purple: #d68cc4;
+    --purple-soft: #35202f;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4);
     --shadow-lg: 0 10px 30px rgba(0, 0, 0, .5);
     color-scheme: dark;
@@ -53,7 +57,7 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font: 13px/1.4 "Vodafone", "Vodafone Rg", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
   display: grid;
@@ -85,10 +89,23 @@ button.ghost:hover { color: var(--text); }
 .topbar {
   display: flex; align-items: center; gap: 8px;
   padding: 8px 14px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--border);
+  background: var(--brand-bar);
+  border-bottom: 3px solid var(--brand);
+  color: #fff;
+  --muted: #b5bac2;
 }
-.brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14px; margin-right: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; margin-right: 6px; }
+.brand img { display: block; }
+.brand-idp { color: var(--brand); filter: brightness(1.15); }
+.topbar button { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); color: #fff; }
+.topbar button:hover:not(:disabled) { border-color: #fff; }
+.topbar button.primary { background: var(--brand); border-color: var(--brand); }
+.topbar button.primary:hover:not(:disabled) { background: #ff1a1a; border-color: #ff1a1a; }
+.topbar .pill { background: rgba(255, 255, 255, .1); border-color: transparent; color: #dfe2e6; }
+.topbar .pill.ok { background: rgba(70, 192, 106, .18); color: #7ddc95; }
+.topbar .pill.warn { background: rgba(224, 179, 65, .18); color: #f0c95e; }
+.topbar .pill.bad { background: rgba(255, 80, 80, .2); color: #ff9a9a; }
+.topbar #saveBtn.dirty { border-color: var(--brand); color: #fff; box-shadow: inset 0 -2px 0 var(--brand); }
 .org-pill { border-radius: 999px; padding: 3px 12px; background: var(--panel-2); }
 .pills { display: flex; gap: 6px; }
 .pill { font-size: 11.5px; padding: 2px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
@@ -96,7 +113,7 @@ button.ghost:hover { color: var(--text); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .pill.bad { background: var(--danger-soft); color: var(--danger); border-color: transparent; }
 .btn-group { display: flex; gap: 2px; }
-#saveBtn.dirty { border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+#saveBtn.dirty { font-weight: 600; }
 
 /* ---------------------------------------------------------------- board */
 .board {
@@ -127,6 +144,7 @@ button.ghost:hover { color: var(--text); }
 .default-perm { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0 12px 8px; color: var(--muted); font-size: 12px; }
 .default-perm select { padding: 2px 4px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel-2); }
 .team-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.list-opts { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 12px 8px; }
 .toggle { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; cursor: pointer; user-select: none; }
 
 .list { overflow: auto; padding: 0 6px 8px; flex: 1; }
@@ -399,7 +417,7 @@ body.team-chart .tree-only { display: none !important; }
 /* leaf children stacked vertically, hanging from a spine at the parent card's left edge */
 .org ul.stack {
   flex-direction: column; align-items: stretch; gap: 8px;
-  width: 224px; padding: 10px 0 0 34px;
+  width: 244px; padding: 10px 0 0 34px;
 }
 .org ul.stack::before { display: none; }
 .org ul.stack > li { padding: 0; align-items: stretch; width: 100%; }
@@ -416,7 +434,7 @@ body.team-chart .tree-only { display: none !important; }
 .org ul.stack > li:last-child::after { bottom: auto; height: 30px; }
 
 .ocard {
-  width: 190px; margin: 0; padding: 0 0 6px; text-align: left; position: relative;
+  width: 210px; margin: 0; padding: 0 0 6px; text-align: left; position: relative;
   border-top: 3px solid var(--accent);
 }
 .ocard.rel-inherited { border-top-style: dashed; }
@@ -431,7 +449,7 @@ body.team-chart .tree-only { display: none !important; }
 .oav.maint { box-shadow: 0 0 0 2px var(--purple); }
 .oav.sel-rel { box-shadow: 0 0 0 2px var(--accent); position: relative; z-index: 1; }
 .omore { font-size: 11px; color: var(--muted); margin-left: 6px; white-space: nowrap; }
-.orepos { display: flex; flex-direction: column; gap: 2px; }
+.orepos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .orepo {
   font-size: 11.5px; display: flex; align-items: center; gap: 6px; padding: 1px 4px; border-radius: 5px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: grab;
@@ -439,6 +457,16 @@ body.team-chart .tree-only { display: none !important; }
 .orepo:hover { background: var(--panel-2); }
 .orepo.sel-rel { background: var(--accent-soft); }
 .orepos .omore { margin-left: 4px; }
+.orepo { min-width: 0; max-width: 100%; }
+.orepo .oname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.operm {
+  flex: none; font-size: 10px; font-weight: 700; padding: 0 2px; border-radius: 999px; border: 1px solid transparent;
+  cursor: pointer; max-width: 74px;
+}
+.operm:hover, .operm:focus-visible { border-color: var(--border-strong); }
+.operm option { background: var(--panel); color: var(--text); font-weight: 400; }
+button.omore.link { border: 0; background: none; padding: 1px 0; text-align: left; cursor: pointer; }
+button.omore.link:hover { color: var(--accent-text); text-decoration: underline; }
 .pdot { width: 8px; height: 8px; border-radius: 50%; flex: none; padding: 0; border: 0; }
 .pdot.perm-pull { background: var(--border-strong); }
 .pdot.perm-triage { background: #3b6ea8; }

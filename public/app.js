@@ -21,7 +21,16 @@ const S = {
   sel: null, // { type: 'member'|'team'|'repo', key }
   picked: { member: new Set(), repo: new Set() },
   collapsed: new Set(),
+  reposOpen: new Set(), // Tree view cards showing every repository grant
   filters: { member: '', repo: '', team: '' },
+  groupHi: {
+    member: localStorage.getItem('grm.groupMembers') !== '0',
+    repo: localStorage.getItem('grm.groupRepos') !== '0',
+  },
+  onlyInactive: {
+    member: localStorage.getItem('grm.inactiveMembers') === '1',
+    repo: localStorage.getItem('grm.inactiveRepos') === '1',
+  },
   showInherited: true,
   compact: false,
   teamView: localStorage.getItem('grm.teamView') === 'chart' ? 'chart' : 'tree',
@@ -345,12 +354,36 @@ function matches(f, ...vals) {
   return vals.some((v) => lc(v || '').includes(f));
 }
 
+// Sort rank for "Group highlighted": selected, picked, direct, inherited, then the rest.
+function hiRank(type, key, rel) {
+  if (S.sel?.type === type && (type === 'member' ? lc(S.sel.key) === key : S.sel.key === key)) return 0;
+  if (S.picked[type].has(key)) return 1;
+  if (rel?.kind === 'direct') return 2;
+  if (rel) return 3;
+  return 4;
+}
+
+// Jump to the top of a grouped list when the highlight changes, so the group is in view.
+const lastHi = { member: '', repo: '' };
+function scrollGrouped(type, el) {
+  const sig = S.groupHi[type] ? JSON.stringify([S.sel, [...S.picked[type]]]) : '';
+  if (sig && sig !== lastHi[type]) el.scrollTop = 0;
+  lastHi[type] = sig;
+}
+
 function renderMembers() {
   const f = lc(S.filters.member);
   const teamCount = new Map();
   for (const t of S.model.teams) for (const m of t.members) teamCount.set(lc(m.login), (teamCount.get(lc(m.login)) || 0) + 1);
-  const list = [...S.model.members].filter((m) => matches(f, m.login, m.name)).sort((a, b) => a.login.localeCompare(b.login));
-  $('#memberCount').textContent = S.model.members.length;
+  const list = [...S.model.members]
+    .filter((m) => matches(f, m.login, m.name) && (!S.onlyInactive.member || !teamCount.has(lc(m.login))))
+    .sort((a, b) => a.login.localeCompare(b.login));
+  if (S.groupHi.member) {
+    const r = (m) => hiRank('member', lc(m.login), S.rel?.members.get(lc(m.login)));
+    list.sort((a, b) => r(a) - r(b)); // stable, so each group stays alphabetical
+  }
+  const inactiveMembers = S.model.members.filter((m) => !teamCount.has(lc(m.login))).length;
+  $('#memberCount').textContent = S.onlyInactive.member ? `${inactiveMembers} of ${S.model.members.length}` : S.model.members.length;
   $('#memberList').innerHTML = list.map((m) => {
     const l = lc(m.login);
     const rel = S.rel?.members.get(l);
@@ -368,15 +401,23 @@ function renderMembers() {
       </div>
       ${rel?.perm ? permBadge(rel.perm) : ''}
     </div>`;
-  }).join('') || `<div class="drop-hint" style="padding:12px">No members${f ? ' match' : ''}.</div>`;
+  }).join('') || `<div class="drop-hint" style="padding:12px">No ${S.onlyInactive.member ? 'inactive ' : ''}members${f ? ' match' : ''}.</div>`;
+  scrollGrouped('member', $('#memberList'));
 }
 
 function renderRepos() {
   const f = lc(S.filters.repo);
   const grantCount = new Map();
   for (const t of S.model.teams) for (const g of t.repos) grantCount.set(g.repo, (grantCount.get(g.repo) || 0) + 1);
-  const list = [...S.model.repos].filter((r) => matches(f, r.name, r.description)).sort((a, b) => a.name.localeCompare(b.name));
-  $('#repoCount').textContent = S.model.repos.length;
+  const list = [...S.model.repos]
+    .filter((r) => matches(f, r.name, r.description) && (!S.onlyInactive.repo || !grantCount.has(r.key)))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (S.groupHi.repo) {
+    const r = (x) => hiRank('repo', x.key, S.rel?.repos.get(x.key));
+    list.sort((a, b) => r(a) - r(b));
+  }
+  const inactiveRepos = S.model.repos.filter((r) => !grantCount.has(r.key)).length;
+  $('#repoCount').textContent = S.onlyInactive.repo ? `${inactiveRepos} of ${S.model.repos.length}` : S.model.repos.length;
   $('#repoList').innerHTML = list.map((r) => {
     const rel = S.rel?.repos.get(r.key);
     const cls = [
@@ -394,7 +435,8 @@ function renderRepos() {
       </div>
       ${rel?.perm ? permBadge(rel.perm) : ''}
     </div>`;
-  }).join('') || `<div class="drop-hint" style="padding:12px">No repositories${f ? ' match' : ''}.</div>`;
+  }).join('') || `<div class="drop-hint" style="padding:12px">No ${S.onlyInactive.repo ? 'inactive ' : ''}repositories${f ? ' match' : ''}.</div>`;
+  scrollGrouped('repo', $('#repoList'));
 }
 
 function renderTeams() {
@@ -444,10 +486,16 @@ function chartNode(key, visible) {
   const moreMembers = members.length > AV_STACK ? `<span class="omore" title="${esc(members.slice(AV_STACK).map((m) => m.login).join(', '))}">+${members.length - AV_STACK}</span>` : '';
 
   const repos = [...t.repos].sort((a, b) => rank(b.permission) - rank(a.permission));
-  const repoPeek = repos.slice(0, REPO_PEEK).map((g) => `
+  const showAll = S.reposOpen.has(key) || repos.length <= REPO_PEEK + 1;
+  const repoPeek = (showAll ? repos : repos.slice(0, REPO_PEEK)).map((g) => `
     <span class="orepo ${selRepo === g.repo ? 'sel-rel' : ''}" draggable="true" data-drag="teamrepo" data-team="${esc(key)}" data-key="${esc(g.repo)}" data-select="repo" title="${esc(repoOf(g.repo)?.name || g.repo)}: ${PERM_LABEL[g.permission]}. Drag to move, Ctrl to copy">
-      <i class="pdot perm-${g.permission}"></i>${esc(repoOf(g.repo)?.name || g.repo)}</span>`).join('');
-  const moreRepos = repos.length > REPO_PEEK ? `<span class="omore" title="${esc(repos.slice(REPO_PEEK).map((g) => repoOf(g.repo)?.name || g.repo).join(', '))}">+${repos.length - REPO_PEEK} more</span>` : '';
+      <i class="pdot perm-${g.permission}"></i><span class="oname">${esc(repoOf(g.repo)?.name || g.repo)}</span>
+      <select class="operm perm-${g.permission}" data-action="set-perm" data-team="${esc(key)}" data-key="${esc(g.repo)}" aria-label="Permission for ${esc(repoOf(g.repo)?.name || g.repo)}" title="Change permission">
+        ${PERMS.map((p) => `<option value="${p}" ${p === g.permission ? 'selected' : ''}>${PERM_LABEL[p]}</option>`).join('')}
+      </select></span>`).join('');
+  const moreRepos = showAll
+    ? (repos.length > REPO_PEEK + 1 ? `<button class="omore link" data-action="toggle-repos" data-key="${esc(key)}">Show fewer</button>` : '')
+    : `<button class="omore link" data-action="toggle-repos" data-key="${esc(key)}" title="${esc(repos.slice(REPO_PEEK).map((g) => repoOf(g.repo)?.name || g.repo).join(', '))}">+${repos.length - REPO_PEEK} more</button>`;
 
   const body = S.compact ? '' : `
     <div class="obody">
@@ -1157,6 +1205,9 @@ document.addEventListener('click', async (e) => {
       case 'toggle-collapse':
         S.collapsed.has(key) ? S.collapsed.delete(key) : S.collapsed.add(key);
         return renderTeams();
+      case 'toggle-repos':
+        S.reposOpen.has(key) ? S.reposOpen.delete(key) : S.reposOpen.add(key);
+        return renderTeams();
       case 'expand-all':
         S.collapsed.clear();
         return renderTeams();
@@ -1248,6 +1299,16 @@ document.addEventListener('change', (e) => {
   } else if (el.id === 'compact') {
     S.compact = el.checked;
     renderTeams();
+  } else if (el.dataset.group) {
+    const type = el.dataset.group;
+    S.groupHi[type] = el.checked;
+    localStorage.setItem(type === 'member' ? 'grm.groupMembers' : 'grm.groupRepos', el.checked ? '1' : '0');
+    if (type === 'member') renderMembers(); else renderRepos();
+  } else if (el.dataset.inactive) {
+    const type = el.dataset.inactive;
+    S.onlyInactive[type] = el.checked;
+    localStorage.setItem(type === 'member' ? 'grm.inactiveMembers' : 'grm.inactiveRepos', el.checked ? '1' : '0');
+    if (type === 'member') renderMembers(); else renderRepos();
   } else if (el.id === 'defaultPerm') {
     S.defaultPerm = el.value;
     localStorage.setItem('grm.defaultPerm', el.value);
@@ -1490,6 +1551,10 @@ window.addEventListener('beforeunload', (e) => {
 });
 
 async function init() {
+  for (const type of ['member', 'repo']) {
+    $(`[data-inactive=${type}]`).checked = S.onlyInactive[type];
+    $(`[data-group=${type}]`).checked = S.groupHi[type];
+  }
   $('#defaultPerm').innerHTML = PERMS.map((p) => `<option value="${p}" ${p === S.defaultPerm ? 'selected' : ''}>${PERM_LABEL[p]}</option>`).join('');
   try {
     const [{ model }] = await Promise.all([api('/api/model'), refreshStatus()]);

@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>IDP GitHub Manager</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%232f6feb'/><path d='M4 5h3v3H4zM9 5h3v3H9zM6.5 10h3v3h-3z' fill='white'/></svg>">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <svg viewBox="0 0 16 16" width="22" height="22" aria-hidden="true"><rect width="16" height="16" rx="4" fill="var(--accent)"/><path d="M4 4h3v3H4zM9 4h3v3H9zM6.5 9.5h3v3h-3z" fill="#fff"/><path d="M5.5 7v1.5h5V7M8 8.5v1" stroke="#fff" stroke-width=".8" fill="none"/></svg>
-      <span>IDP GitHub Manager</span>
+      <img src="logo.svg" width="28" height="28" alt="">
+      <span class="brand-name"><span class="brand-idp">IDP</span> GitHub Manager</span>
     </div>
     <button class="org-pill" data-action="edit-org" title="Change organization">
       <span class="muted">org</span> <b id="orgName">—</b>
@@ -39,6 +39,10 @@
         <button class="icon-btn" data-action="add-member" title="Add member" aria-label="Add member">+</button>
       </div>
       <input class="search" data-filter="member" placeholder="Filter members…" aria-label="Filter members">
+      <div class="list-opts">
+        <label class="toggle" title="Show only members who are not in any team"><input type="checkbox" data-inactive="member"> Show inactive</label>
+        <label class="toggle" title="Move the selected item and everything highlighted to the top of the list"><input type="checkbox" data-group="member"> Group highlighted</label>
+      </div>
       <div class="list" id="memberList"></div>
       <div class="col-foot">Drag onto a team · Ctrl-click to select several</div>
     </section>
@@ -79,6 +83,10 @@
         <button class="icon-btn" data-action="add-repo" title="Add repository" aria-label="Add repository">+</button>
       </div>
       <input class="search" data-filter="repo" placeholder="Filter repositories…" aria-label="Filter repositories">
+      <div class="list-opts">
+        <label class="toggle" title="Show only repositories that no team has access to"><input type="checkbox" data-inactive="repo"> Show inactive</label>
+        <label class="toggle" title="Move the selected item and everything highlighted to the top of the list"><input type="checkbox" data-group="repo"> Group highlighted</label>
+      </div>
       <label class="default-perm">Permission when dropped
         <select id="defaultPerm"></select>
       </label>

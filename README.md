@@ -24,10 +24,12 @@ There are no npm dependencies. The first run shows sample data so you can try th
 | **Teams** (centre) | The team hierarchy as nested cards, each showing its people and repository grants. |
 | **Repositories** (right) | Repositories. Pick the default permission for drops at the top. |
 
+Tick **Show inactive** under the Members or Repositories filter to list only members who aren't in any team, or repositories no team has access to. The count then shows how many are inactive out of the total. **Group highlighted** (on by default) moves the selected item, any Ctrl-click picks, and everything highlighted as related (direct first, then inherited) to the top of that list.
+
 The **List / Tree** toggle at the top of the Teams column switches between two layouts:
 
 - **List**: nested cards with every member and repository grant, permission dropdowns and inherited access.
-- **Tree**: a top-down org chart, one row per top-level team. Each card shows member avatars (maintainers ringed in purple) and its strongest repository grants, colour-coded by permission. When all of a team's children are leaf teams, they stack vertically to keep the tree narrow. Use **−/+**, **Fit** or Ctrl + mouse wheel to zoom.
+- **Tree**: a top-down org chart, one row per top-level team. Each card shows member avatars (maintainers ringed in purple) and its repository grants, strongest first, each with a permission dropdown. Click **+N more** to list every grant on a card. When all of a team's children are leaf teams, they stack vertically to keep the tree narrow. Use **−/+**, **Fit** or Ctrl + mouse wheel to zoom.
 
 Both views support the same drag and drop, and the app remembers which one you used last. To move around a large view, grab any empty area and drag it, or drag with the middle mouse button anywhere.
 
