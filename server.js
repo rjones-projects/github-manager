@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import { normalizeModel, validateModel } from './lib/model.js';
-import { generateTerraform, STATIC_FILES, GENERATED_PREFIX, parsePlanSummary } from './lib/terraform.js';
+import { generateTerraform, STATIC_FILES, GENERATED_PREFIX, DEFAULT_MODULE_SOURCE, parsePlanSummary } from './lib/terraform.js';
 import { importFromGitHub } from './lib/github.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -17,6 +17,10 @@ const DATA_FILE = path.join(ROOT, 'data', 'org.json');
 const SAMPLE_FILE = path.join(ROOT, 'data', 'sample.json');
 const TF_DIR = process.env.TF_DIR ? path.resolve(process.env.TF_DIR) : path.join(ROOT, 'terraform');
 const PLAN_FILE = path.join(TF_DIR, 'tfplan');
+// Where Terraform loads the github_repository module from: a git URL, or a local path
+// (relative paths are relative to TF_DIR, e.g. ../../dne-pe-terraform-modules/terraform/github/github_repository).
+const MODULE_SOURCE = process.env.TF_MODULE_SOURCE || DEFAULT_MODULE_SOURCE;
+const TF_OPTS = { moduleSource: MODULE_SOURCE };
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const PORT = Number(process.env.PORT || 4300);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -60,7 +64,7 @@ async function writeTerraform(model) {
     const p = path.join(TF_DIR, name);
     if (!existsSync(p)) await writeFile(p, content);
   }
-  const files = generateTerraform(model);
+  const files = generateTerraform(model, TF_OPTS);
   for (const f of await readdir(TF_DIR)) {
     if (f.startsWith(GENERATED_PREFIX) && f.endsWith('.tf') && !(f in files)) await unlink(path.join(TF_DIR, f));
   }
@@ -165,8 +169,9 @@ async function prepareRun(res, kind) {
   };
 }
 
+// Always init: it is quick when nothing changed, and it picks up a changed module source.
 function initSteps() {
-  return existsSync(path.join(TF_DIR, '.terraform')) ? [] : [['init', '-no-color', '-input=false']];
+  return [['init', '-no-color', '-input=false']];
 }
 
 // ---------------------------------------------------------------- routes
@@ -211,7 +216,7 @@ const routes = {
     const body = await readBody(req);
     const model = normalizeModel(body.model);
     const errors = validateModel(model);
-    send(res, 200, { files: generateTerraform(model), errors, providers: STATIC_FILES['providers.tf'] });
+    send(res, 200, { files: generateTerraform(model, TF_OPTS), errors, providers: STATIC_FILES['providers.tf'] });
   },
 
   'POST /api/import': async (req, res) => {
@@ -301,5 +306,6 @@ server.listen(PORT, HOST, () => {
   const { source } = getToken();
   console.log(`IDP GitHub Manager running at http://${HOST}:${PORT}`);
   console.log(`  Terraform: ${TF_VERSION || 'NOT FOUND'}   folder: ${TF_DIR}`);
+  console.log(`  Module: ${MODULE_SOURCE}`);
   console.log(`  GitHub token: ${source || 'none (set GITHUB_TOKEN or run "gh auth login")'}`);
 });

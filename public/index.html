@@ -52,10 +52,10 @@
         <h2>Teams <span class="count" id="teamCount"></span></h2>
         <div class="seg" role="group" aria-label="Team view">
           <button data-action="team-view" data-key="tree" title="Nested list with full details">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 3h6M5 8h8M5 13h8M3 4v9M3 8h2M3 13h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> List
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 3h6M5 8h8M5 13h8M3 4v9M3 8h2M3 13h2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg> <span class="lbl">List</span>
           </button>
           <button data-action="team-view" data-key="chart" title="Top-down tree of teams">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="10.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="10" y="10.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 5.5V8M3.5 10.5V8h9v2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg> Tree
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="10.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="10" y="10.5" width="5" height="4" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 5.5V8M3.5 10.5V8h9v2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg> <span class="lbl">Tree</span>
           </button>
         </div>
         <div class="team-tools">
@@ -68,10 +68,14 @@
           <input class="search small" data-filter="team" placeholder="Filter teams…" aria-label="Filter teams">
           <label class="toggle tree-only" title="Show access inherited from parent teams"><input type="checkbox" id="showInherited" checked> Inherited</label>
           <label class="toggle" title="Hide member and repository chips"><input type="checkbox" id="compact"> Compact</label>
-          <label class="toggle" title="When you select something, scroll to the highlighted teams (the Tree view also zooms so they fill the panel)"><input type="checkbox" data-group="team"> Group highlighted</label>
-          <button class="ghost" data-action="expand-all">Expand</button>
-          <button class="ghost" data-action="collapse-all">Collapse</button>
-          <button class="primary-soft" data-action="add-team">+ Team</button>
+          <label class="toggle" title="When you select something, scroll to the highlighted teams (the Tree view also zooms so they fill the panel)"><input type="checkbox" data-group="team"> Group<span class="lbl2"> highlighted</span></label>
+          <button class="icon-btn ghost" data-action="expand-all" title="Expand all teams" aria-label="Expand all teams">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 6l4-4 4 4M4 10l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" transform="rotate(180 8 8)"/></svg>
+          </button>
+          <button class="icon-btn ghost" data-action="collapse-all" title="Collapse all teams" aria-label="Collapse all teams">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 1.5l4 4 4-4M4 14.5l4-4 4 4M2.5 8h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button class="primary-soft" data-action="add-team" title="Add team">+<span class="lbl"> Team</span></button>
         </div>
       </div>
       <div class="root-drop" data-drop="root">Drop a team here to make it top-level</div>

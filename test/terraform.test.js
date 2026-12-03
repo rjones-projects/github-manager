@@ -10,11 +10,34 @@ test('sample model is valid', () => {
   assert.deepEqual(validateModel(sample()), []);
 });
 
-test('nested teams reference their parent resource', () => {
-  const tf = generateTerraform(sample())['generated_teams.tf'];
-  assert.match(tf, /resource "github_team" "team_sre" \{[^}]*parent_team_id\s+= github_team\.team_platform\.id/s);
-  assert.match(tf, /resource "github_team_membership" "team_sre__user_rbrown"/);
-  assert.match(tf, /resource "github_team_repository" "team_platform__repo_infra-modules"[^}]*permission\s+= "admin"/s);
+test('teams, members and repositories go through the github_repository module', () => {
+  const tf = generateTerraform(sample(), { moduleSource: '../modules/github_repository' })['generated_github_repository.tf'];
+  assert.match(tf, /module "github_repository" \{\s+source = "\.\.\/modules\/github_repository"/);
+  // nested team refers to its parent; maintainers and members are split
+  assert.match(tf, /name\s+= "SRE"[^}]*parent_team = "Platform"\s+maintainers = \["tnguyen"\]\s+members\s+= \["rbrown"\]/s);
+  // team access is listed on the repository with the model's permission
+  assert.match(tf, /name\s+= "infra-modules"[\s\S]*?teams\s+= \[[\s\S]*?name = "Platform"\s+role = "admin"/);
+  assert.doesNotMatch(tf, /resource "github_team"/);
+});
+
+test('adopted repositories keep their settings and skip the ruleset unless it exists', () => {
+  const m = sample();
+  Object.assign(m.repos[0], { imported: true, settings: { defaultBranch: 'develop', hasWiki: false, topics: ['docs'], ruleset: false } });
+  const tf = generateTerraform(m)['generated_github_repository.tf'];
+  const block = tf.slice(tf.indexOf(`= "${m.repos[0].name}"`));
+  assert.match(block, /default_branch\s+= "develop"/);
+  assert.match(block, /has_wiki\s+= false/);
+  assert.match(block, /topics\s+= \["docs"\]/);
+  assert.match(block, /auto_init\s+= false/);
+  assert.match(block, /ruleset\s+= \{\s+enabled = false\s+\}/);
+});
+
+test('archived repositories are left out of the module', () => {
+  const m = sample();
+  m.repos[0].archived = true;
+  const tf = generateTerraform(m)['generated_github_repository.tf'];
+  assert.ok(tf.includes(`#   ${m.repos[0].name}\n`));
+  assert.ok(!tf.includes(`= "${m.repos[0].name}"`));
 });
 
 test('identifiers are stable and valid', () => {
@@ -28,30 +51,32 @@ test('strings are escaped for HCL', () => {
   assert.equal(q('a "b" ${x} %{y}'), '"a \\"b\\" $${x} %%{y}"');
 });
 
-test('imported resources get import blocks; new ones do not', () => {
+test('imported resources get import blocks inside the module; new ones do not', () => {
   const m = sample();
   m.settings.owner = 'acme';
-  Object.assign(m.teams[0], { imported: true, id: '42' });
-  m.teams[0].members[0].imported = true;
-  m.teams[0].repos[0].imported = true;
-  Object.assign(m.repos[0], { imported: true, managed: true });
+  const team = m.teams[0];
+  const grant = team.repos[0];
+  const repo = m.repos.find((r) => r.key === grant.repo);
+  Object.assign(team, { imported: true, id: '42' });
+  team.members[0].imported = true;
+  grant.imported = true;
+  Object.assign(repo, { imported: true, settings: { ruleset: true, rulesetId: '7' } });
   const tf = generateTerraform(m)['generated_imports.tf'];
-  assert.match(tf, /to = github_team\.team_engineering\s+id = "42"/);
-  assert.match(tf, /to = github_team_membership\.team_engineering__user_jdoe\s+id = "42:jdoe"/);
-  assert.match(tf, /to = github_team_repository\.team_engineering__repo_handbook\s+id = "42:handbook"/);
-  assert.match(tf, /to = github_repository\.repo_handbook\s+id = "handbook"/);
-  assert.doesNotMatch(tf, /team_platform/);
+  const has = (to, id) => assert.ok(tf.includes(`  to = module.github_repository.${to}\n  id = "${id}"\n`), `missing import ${to} = ${id}`);
+  has(`github_team.this["${team.name}"]`, '42');
+  has(`github_team_members.this["${team.name}"]`, '42');
+  has(`github_team_repository.teams["${repo.name}-${team.name}"]`, `42:${repo.name}`);
+  has(`github_repository.this["${repo.name}"]`, repo.name);
+  has(`github_branch_default.default["${repo.name}"]`, repo.name);
+  has(`github_repository_ruleset.default_branch["${repo.name}"]`, `${repo.name}:7`);
+  assert.equal((tf.match(/^import \{/gm) || []).length, 6);
 });
 
-test('managed members and repos are referenced by resource', () => {
+test('managed members get an organization membership resource', () => {
   const m = sample();
   m.members.find((x) => x.login === 'mlee').managed = true;
-  m.repos.find((x) => x.key === 'api-gateway').managed = true;
   const files = generateTerraform(m);
   assert.match(files['generated_members.tf'], /resource "github_membership" "user_mlee"/);
-  assert.match(files['generated_teams.tf'], /username = github_membership\.user_mlee\.username/);
-  assert.match(files['generated_teams.tf'], /repository = github_repository\.repo_api-gateway\.name/);
-  assert.match(files['generated_repositories.tf'], /archive_on_destroy = true/);
 });
 
 test('validator catches cycles, secret nesting and dangling references', () => {

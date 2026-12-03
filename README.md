@@ -4,7 +4,7 @@ A local web UI for managing GitHub organization **teams**, **members** and **rep
 
 ## Run it
 
-Requirements: Node.js 20+, Terraform 1.7+, and a GitHub token with `admin:org` and `repo` scopes.
+Requirements: Node.js 20+, Terraform 1.16.5+ (required by the module), and a GitHub token with `admin:org` and `repo` scopes.
 
 ```sh
 # token from the GitHub CLI (or set GITHUB_TOKEN instead)
@@ -29,7 +29,7 @@ Tick **Show inactive** under the Members or Repositories filter to list only mem
 The **List / Tree** toggle at the top of the Teams column switches between two layouts:
 
 - **List**: nested cards with every member and repository grant, permission dropdowns and inherited access.
-- **Tree**: a top-down org chart, one row per top-level team. Each card shows member avatars (maintainers ringed in purple) and its repository grants, strongest first, each with a permission dropdown. Click **+N more** to list every grant on a card. When all of a team's children are leaf teams, they stack vertically to keep the tree narrow. Use **−/+**, **Fit** or Ctrl + mouse wheel to zoom.
+- **Tree**: a top-down org chart, one row per top-level team. Each card shows member avatars (maintainers ringed in purple) and its repository grants, strongest first, each with a permission dropdown. Click **+N more** to list every grant on a card. When all of a team's children are leaf teams, they stack vertically to keep the tree narrow. Use **−/+**, **Fit** or Ctrl + mouse wheel to zoom. When the Teams column is narrow, the toolbar buttons show icons only; hover for their names.
 
 Both views support the same drag and drop, and the app remembers which one you used last. With **Group highlighted** ticked in the Teams column (on by default), selecting something scrolls to centre the highlighted teams; the Tree view also zooms in or out so they fill the panel. To move around a large view, grab any empty area and drag it, or drag with the middle mouse button anywhere.
 
@@ -51,23 +51,26 @@ Ctrl+Z / Ctrl+Y undo and redo; Ctrl+S saves; Esc clears the selection.
 
 ## From UI to GitHub
 
-1. **Import from GitHub** loads the organization's teams, direct team members, repositories and team grants. Imported items are marked so Terraform *adopts* them with `import` blocks instead of creating duplicates.
+1. **Import from GitHub** loads the organization's teams, direct team members, repositories (with their current settings) and team grants. Imported items are marked so Terraform *adopts* them with `import` blocks instead of creating duplicates.
 2. Edit on the board. The **Changes** tab lists every difference from the saved version.
 3. **Save** writes `data/org.json` and regenerates the Terraform in `terraform/`.
-4. **Plan** runs `terraform init` (first time) and `terraform plan -out=tfplan`. Output streams into the **Terraform** tab with a summary of imports, adds, changes and destroys.
+4. **Plan** runs `terraform init` and `terraform plan -out=tfplan`. Output streams into the **Terraform** tab with a summary of imports, adds, changes and destroys.
 5. **Apply** runs exactly the plan you reviewed. It is disabled when there are unsaved changes or the plan is stale.
 
 ### What gets managed
 
-| Resource | When |
-|---|---|
-| `github_team` | Every team. Nesting uses `parent_team_id = github_team.<parent>.id`, so parents are created first. |
-| `github_team_membership` | Every team member (direct membership only). |
-| `github_team_repository` | Every team grant. |
-| `github_membership` | Only members with **Manage organization membership** ticked. New ones get an invitation; removing one removes them from the org. Imported members are *not* managed by default. |
-| `github_repository` | Only repositories with **Manage with Terraform** ticked. New repos are created; removed ones are **archived** (`archive_on_destroy = true`). Only name, description and visibility are managed; other settings are ignored. Imported repos are *not* managed by default. |
+Teams, team members, repositories and team access all go through one call to the [`github_repository` module](https://github.com/VFGROUP-NSE-NDPE/dne-pe-terraform-modules/tree/main/terraform/github/github_repository) from `dne-pe-terraform-modules`. The call is named `module.github_repository`, which is what the module's OPA policy expects.
 
-Resource names come from a stable key (the slug at import or creation time), so renaming a team or moving it to a new parent is an in-place update, not a destroy and recreate.
+| Module input | Comes from |
+|---|---|
+| `teams` | Every team: name, description, visibility, parent, maintainers and members. The module manages members authoritatively per team. |
+| `spec` | Every repository that is not archived: name, description, visibility, default branch, topics, merge options, vulnerability alerts, the team grants, and whether the module's default-branch ruleset is on. |
+
+- **Adopted repositories keep their settings.** Import reads each repository's settings from GitHub and passes them to the module, so adopting it changes nothing. The module's ruleset stays off unless the repository already has a ruleset called `default-branch-protection`. New repositories get the module's defaults, with the ruleset on.
+- **Names are locked for teams and repositories that exist on GitHub.** The module identifies them by name, so renaming one here would delete and recreate it, and for a repository that means archiving it. Rename on GitHub, then import again.
+- **Removing a repository archives it** on GitHub (the module sets `archive_on_destroy`).
+- **Archived repositories are left out**, because GitHub does not allow changes to them.
+- **Organization membership** is not part of the module. Members with **Manage organization membership** ticked get a `github_membership` resource outside the module; new ones get an invitation, and removing one removes them from the org.
 
 ### Files
 
@@ -88,6 +91,7 @@ Put any extra hand-written Terraform in other `.tf` files in `terraform/`; they 
 | `GITHUB_TOKEN` | `gh auth token` | Token used for import and passed to Terraform |
 | `PORT` / `HOST` | `4300` / `127.0.0.1` | Where the UI listens |
 | `TF_DIR` | `./terraform` | Terraform working directory |
+| `TF_MODULE_SOURCE` | `git::https://github.com/VFGROUP-NSE-NDPE/dne-pe-terraform-modules.git//terraform/github/github_repository?ref=main` | Where to load the `github_repository` module from. A local path is relative to `TF_DIR`, e.g. `../../dne-pe-terraform-modules/terraform/github/github_repository`. |
 | `GITHUB_GRAPHQL_URL` | `https://api.github.com/graphql` | For GitHub Enterprise Server (also set `GITHUB_BASE_URL` for the provider) |
 
 The server listens on localhost only and rejects state-changing requests that lack its custom header, so other websites cannot drive it.
@@ -102,4 +106,6 @@ npm test
 
 - Nested teams must be visible (`closed`). Nesting a secret team makes it visible, and the UI tells you when that happens.
 - The import keeps only *direct* team members and drops repository grants a team only inherits from a parent, so Terraform manages explicit relationships only.
-- Outside collaborators and custom repository roles are not modelled.
+- Outside collaborators (the module's per-repository `members`), CODEOWNERS and custom repository roles are not modelled.
+- The module has no inputs for a repository's homepage URL or "always suggest updating pull request branches", so Terraform clears those on adopted repositories.
+- A new team nested under another new team can fail on the first apply, because the module does not order team creation by parent. Apply again, or create the parent first.

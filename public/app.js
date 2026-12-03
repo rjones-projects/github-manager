@@ -45,7 +45,7 @@ const S = {
   tfOutput: '',
   running: null,
   code: null,
-  codeFile: 'generated_teams.tf',
+  codeFile: 'generated_github_repository.tf',
 };
 
 // ================================================================ API
@@ -431,7 +431,7 @@ function renderRepos() {
     return `<div class="row ${cls}" draggable="true" data-drag="repo" data-select="repo" data-key="${esc(r.key)}" title="${esc(r.description || r.name)}">
       <span class="repo-ico">${REPO_ICON}</span>
       <div class="row-main">
-        <div class="row-title"><span>${esc(r.name)}</span>${r.visibility !== 'private' ? `<span class="tag ${r.visibility === 'public' ? 'public' : ''}">${r.visibility}</span>` : ''}${r.managed ? '<span class="tag tf" title="Repository settings managed by Terraform">TF</span>' : ''}${!r.imported && r.managed ? '<span class="tag new">new</span>' : ''}</div>
+        <div class="row-title"><span>${esc(r.name)}</span>${r.visibility !== 'private' ? `<span class="tag ${r.visibility === 'public' ? 'public' : ''}">${r.visibility}</span>` : ''}${!r.imported ? '<span class="tag new" title="Will be created by Terraform">new</span>' : ''}${r.archived ? '<span class="tag" title="Archived: left out of Terraform">archived</span>' : ''}</div>
         <div class="row-sub">${n ? `${n} team${n > 1 ? 's' : ''}` : 'no team access'}${r.description ? ' · ' + esc(r.description) : ''}</div>
       </div>
       ${rel?.perm ? permBadge(rel.perm) : ''}
@@ -722,7 +722,9 @@ function renderInspector() {
         <dl class="kv">
           <dt>Description</dt><dd>${esc(r.description || '—')}</dd>
           <dt>Visibility</dt><dd>${esc(r.visibility)}${r.archived ? ' · archived' : ''}</dd>
-          <dt>Settings</dt><dd>${r.managed ? (r.imported ? 'Managed by Terraform' : 'Will be created by Terraform') : 'Not managed (referenced only)'}</dd>
+          <dt>Default branch</dt><dd>${esc(r.settings?.defaultBranch || 'main')}${r.settings?.ruleset !== false ? ' · protected by ruleset' : ''}</dd>
+          ${r.settings?.topics?.length ? `<dt>Topics</dt><dd>${r.settings.topics.map(esc).join(', ')}</dd>` : ''}
+          <dt>Terraform</dt><dd>${r.archived ? 'Archived: left out of Terraform' : r.imported ? 'Managed by the github_repository module' : 'Will be created by the github_repository module'}</dd>
         </dl>
         <div class="actions">
           <button data-action="edit-repo" data-key="${esc(r.key)}">Edit</button>
@@ -786,13 +788,16 @@ function diffModels(a, b) {
   const br = new Map(b.repos.map((x) => [x.key, x]));
   for (const [k, x] of br) {
     const o = ar.get(k);
-    if (!o) push(x.imported ? 'import' : 'add', `repository ${x.name}${x.managed && !x.imported ? ' (will be created)' : ''}`);
+    if (!o) push(x.imported ? 'import' : 'add', `repository ${x.name}${!x.imported ? ' (will be created)' : ''}`);
     else {
-      for (const f of ['name', 'description', 'visibility']) if (o[f] !== x[f]) push('change', `repository ${x.name} ${f}: ${o[f] || '—'} → ${x[f] || '—'}`, f === 'visibility' && x.managed);
-      if (o.managed !== x.managed) push('change', `repository ${x.name}: ${x.managed ? 'now managed by Terraform' : 'no longer managed'}`);
+      for (const f of ['name', 'description', 'visibility']) if (o[f] !== x[f]) push('change', `repository ${x.name} ${f}: ${o[f] || '—'} → ${x[f] || '—'}`, f === 'visibility');
+      const os = o.settings || {}, xs = x.settings || {};
+      if ((os.defaultBranch || 'main') !== (xs.defaultBranch || 'main')) push('change', `repository ${x.name} default branch: ${os.defaultBranch || 'main'} → ${xs.defaultBranch || 'main'}`);
+      if ((os.topics || []).join() !== (xs.topics || []).join()) push('change', `repository ${x.name} topics: ${(os.topics || []).join(', ') || '—'} → ${(xs.topics || []).join(', ') || '—'}`);
+      if ((os.ruleset !== false) !== (xs.ruleset !== false)) push(xs.ruleset !== false ? 'add' : 'remove', `repository ${x.name} default-branch ruleset`, xs.ruleset === false);
     }
   }
-  for (const [k, o] of ar) if (!br.has(k)) push('remove', `repository ${o.name}${o.managed ? ' (will be archived)' : ''}`, o.managed);
+  for (const [k, o] of ar) if (!br.has(k)) push('remove', `repository ${o.name}${o.imported && !o.archived ? ' (WILL BE ARCHIVED ON GITHUB)' : ''}`, o.imported && !o.archived);
 
   const at = new Map(a.teams.map((x) => [x.key, x]));
   const bt = new Map(b.teams.map((x) => [x.key, x]));
@@ -991,12 +996,14 @@ async function teamForm(existing, parentKey = null) {
   const v = await openForm({
     title: existing ? `Edit team ${t.name}` : 'New team',
     fields: [
-      { name: 'name', label: 'Team name', value: t.name },
+      { name: 'name', label: 'Team name', value: t.name, disabled: !!existing?.imported,
+        hint: existing?.imported ? 'The Terraform module identifies teams by name, so renaming an existing team would delete and recreate it. Rename it on GitHub, then import again.' : '' },
       { name: 'description', label: 'Description', type: 'textarea', value: t.description },
       { name: 'parent', label: 'Parent team', type: 'select', value: t.parent || '', options: teamParentOptions(existing?.key) },
       { name: 'privacy', label: 'Visibility', type: 'select', value: t.privacy, options: [['closed', 'Visible: everyone in the org can see it'], ['secret', 'Secret: only members can see it']], hint: 'Nested teams (with a parent or children) must be visible.' },
     ],
     validate: (x) => {
+      if (existing?.imported) x.name = existing.name;
       if (!x.name) return 'Enter a team name.';
       if (S.model.teams.some((o) => o !== existing && lc(o.name) === lc(x.name))) return 'A team with that name already exists.';
       const nested = x.parent || (existing && (S.ix.children.get(existing.key) || []).length);
@@ -1007,7 +1014,7 @@ async function teamForm(existing, parentKey = null) {
   mutate((m) => {
     if (existing) {
       const tt = m.teams.find((x) => x.key === existing.key);
-      Object.assign(tt, { name: v.name, description: v.description, privacy: v.privacy, parent: v.parent || null });
+      Object.assign(tt, { name: existing.imported ? tt.name : v.name, description: v.description, privacy: v.privacy, parent: v.parent || null });
     } else {
       const key = uniqueKey(slugify(v.name), new Set(m.teams.map((x) => x.key)));
       m.teams.push({ key, id: null, slug: '', name: v.name, description: v.description, privacy: v.privacy, parent: v.parent || null, imported: false, members: [], repos: [] });
@@ -1044,35 +1051,50 @@ async function memberForm(existing) {
   });
 }
 
+// Every repository goes through the github_repository Terraform module. Settings not shown
+// here keep the values read from GitHub (or the module defaults for new repositories).
 async function repoForm(existing) {
-  const r = existing || { name: '', description: '', visibility: 'private', managed: true, imported: false };
-  const nameLocked = existing && !existing.managed && existing.imported;
+  const r = existing || { name: '', description: '', visibility: 'private', imported: false, settings: { ruleset: true } };
+  const st = r.settings || {};
+  const nameLocked = !!existing?.imported;
   const v = await openForm({
     title: existing ? `Edit repository ${r.name}` : 'Add repository',
+    intro: existing ? '' : 'The repository is created by Terraform when you apply.',
     fields: [
-      { name: 'name', label: 'Repository name', value: r.name, disabled: nameLocked, hint: existing?.managed && existing.imported ? 'Changing the name renames the repository on GitHub.' : '' },
+      { name: 'name', label: 'Repository name', value: r.name, disabled: nameLocked,
+        hint: nameLocked ? 'The Terraform module identifies repositories by name, so renaming here would archive this one and create a new one. Rename it on GitHub, then import again.' : '' },
       { name: 'description', label: 'Description', type: 'textarea', value: r.description },
-      { name: 'visibility', label: 'Visibility', type: 'select', value: r.visibility, options: [['private', 'Private'], ['internal', 'Internal'], ['public', 'Public']] },
-      { name: 'managed', label: existing?.imported ? 'Manage name, description and visibility with Terraform' : 'Create and manage this repository with Terraform', type: 'checkbox', value: r.managed, hint: existing?.imported ? 'Off: Terraform only manages team access to it.' : 'Off: the repository must already exist on GitHub.' },
+      { name: 'visibility', label: 'Visibility', type: 'select', value: r.visibility, options: [['private', 'Private'], ['internal', 'Internal'], ['public', 'Public']],
+        hint: 'The module\'s OPA policy rejects public repositories in CI.' },
+      { name: 'defaultBranch', label: 'Default branch', value: st.defaultBranch || 'main' },
+      { name: 'topics', label: 'Topics (comma-separated)', value: (st.topics || []).join(', ') },
+      { name: 'ruleset', label: 'Protect the default branch with the module\'s ruleset', type: 'checkbox', value: st.ruleset !== false,
+        hint: 'Pull requests with 1 approval and code-owner review, linear history, no force pushes.' },
     ],
     validate: (f) => {
       const name = nameLocked ? existing.name : f.name;
       if (!REPO_RE.test(name)) return 'Use letters, digits, dots, hyphens and underscores.';
       if (S.model.repos.some((o) => o !== existing && lc(o.name) === lc(name))) return 'A repository with that name is already listed.';
+      if (!/^[A-Za-z0-9._/-]{1,250}$/.test(f.defaultBranch)) return 'Enter a valid default branch name.';
+      const bad = topicList(f.topics).find((t) => !/^[a-z0-9][a-z0-9-]{0,49}$/.test(t));
+      if (bad) return `Topic "${bad}" is invalid: use lowercase letters, digits and hyphens.`;
     },
   });
   if (!v) return;
+  const settings = { ...st, defaultBranch: v.defaultBranch, topics: topicList(v.topics), ruleset: v.ruleset };
   mutate((m) => {
     if (existing) {
       const rr = m.repos.find((y) => y.key === existing.key);
-      Object.assign(rr, { name: nameLocked ? rr.name : v.name, description: v.description, visibility: v.visibility, managed: v.managed });
+      Object.assign(rr, { name: nameLocked ? rr.name : v.name, description: v.description, visibility: v.visibility, managed: true, settings });
     } else {
       const key = uniqueKey(v.name, new Set(m.repos.map((y) => y.key)));
-      m.repos.push({ key, name: v.name, description: v.description, visibility: v.visibility, managed: v.managed, imported: false, archived: false });
+      m.repos.push({ key, name: v.name, description: v.description, visibility: v.visibility, managed: true, imported: false, archived: false, settings });
       S.sel = { type: 'repo', key };
     }
   });
 }
+
+const topicList = (s) => String(s || '').split(',').map((t) => t.trim().toLowerCase()).filter(Boolean);
 
 async function save() {
   try {
@@ -1210,7 +1232,9 @@ async function deleteMember(login) {
 async function deleteRepo(key) {
   const r = repoOf(key);
   const ok = await confirmDialog(`Remove ${r.name}?`,
-    r.managed && r.imported ? `<b>The repository will be archived on GitHub</b> (archive_on_destroy) and all team access revoked.` : r.managed ? 'The repository has not been created yet.' : 'All team access to it is revoked. The repository itself is not touched.',
+    r.archived ? 'It is archived, so Terraform does not manage it. It is only removed from this list.'
+      : r.imported ? `<b>The repository will be archived on GitHub</b> when you apply (the module sets archive_on_destroy), and all team access is revoked.`
+      : 'The repository has not been created yet.',
     'Remove');
   if (ok) mutate((m) => removeRepo(m, key));
 }
