@@ -101,3 +101,50 @@ test("enterprise managed user logins are accepted", async () => {
   const m = n({ members: [{ login: "jane-doe_voda" }] });
   assert.deepEqual(v(m), []);
 });
+
+test('hcl writes every kind of value', async () => {
+  const { hcl } = await import('../lib/terraform.js');
+  assert.equal(hcl(null), 'null');
+  assert.equal(hcl(undefined), 'null');
+  assert.equal(hcl({}), '{}');
+  assert.equal(hcl({ a: undefined }), '{}');
+  assert.equal(hcl([]), '[]');
+  assert.equal(hcl([1, true, 'x']), '[1, true, "x"]');
+  assert.equal(hcl({ 'a b': 1, ok: [null] }), '{\n  "a b" = 1\n  ok    = [null]\n}');
+  const long = Array.from({ length: 20 }, (_, i) => `item-${i}`);
+  assert.equal(hcl(long), `[\n${long.map((x) => `  "${x}"`).join(',\n')},\n]`);
+  assert.equal(hcl([{ a: 1 }]), '[\n  {\n    a = 1\n  },\n]');
+  assert.equal(q(null), '""');
+  assert.equal(q(undefined), '""');
+});
+
+test('repositories without grants, teams without parents, and members without an owner', () => {
+  const m = sample();
+  m.repos.push({ key: 'lonely', name: 'lonely', description: '', visibility: 'private', imported: false, archived: false, settings: null });
+  const member = m.members[0];
+  Object.assign(member, { managed: true, imported: true });
+  let files = generateTerraform(m);
+  assert.match(files['generated_github_repository.tf'], /name\s+= "lonely"[^}]*teams\s+= \[\]/s);
+  assert.doesNotMatch(files['generated_github_repository.tf'], /source = "\.\.\//);
+  assert.ok(!files['generated_imports.tf'].includes('github_membership')); // no owner, so no import id
+  m.settings.owner = 'acme';
+  files = generateTerraform(m);
+  assert.ok(files['generated_imports.tf'].includes(`id = "acme:${member.login}"`));
+  assert.match(files['generated_github_repository.tf'], /github_org = "acme"/);
+});
+
+test('teams nest under their parent by ID, then slug, then name', () => {
+  const m = sample();
+  const child = m.teams.find((t) => t.parent);
+  const parent = m.teams.find((t) => t.key === child.parent);
+  const parentRef = () => generateTerraform(m)['generated_github_repository.tf'].match(new RegExp(`name\\s+= "${child.name}"[^}]*parent_team = "([^"]+)"`, 's'))[1];
+  assert.equal(parentRef(), parent.name);
+  parent.slug = 'the-slug';
+  assert.equal(parentRef(), 'the-slug');
+  parent.id = '99';
+  assert.equal(parentRef(), '99');
+});
+
+test('plan summary parsing returns null for other output', () => {
+  assert.equal(parsePlanSummary('Error: something went wrong'), null);
+});

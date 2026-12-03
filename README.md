@@ -99,8 +99,11 @@ The server listens on localhost only and rejects state-changing requests that la
 ## Tests
 
 ```sh
-npm test
+npm test            # all tests
+npm run coverage    # same, and fails unless server.js and lib/ have 100% line, branch and function coverage
 ```
+
+The server tests run against temporary folders and a fake `terraform` ([test/fixtures/fake-terraform.mjs](test/fixtures/fake-terraform.mjs)), and the importer tests stub the GitHub API, so the tests never touch `data/`, `terraform/` or GitHub. The browser code in `public/` is not covered by these tests.
 
 ## Notes and limits
 
