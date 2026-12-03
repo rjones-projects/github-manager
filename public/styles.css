@@ -94,7 +94,7 @@ button.ghost:hover { color: var(--text); }
   color: #fff;
   --muted: #b5bac2;
 }
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; margin-right: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; flex: none; font-weight: 700; font-size: 15px; margin-right: 6px; }
 .brand img { display: block; }
 .brand-idp { color: var(--brand); filter: brightness(1.15); }
 .topbar button { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .22); color: #fff; }

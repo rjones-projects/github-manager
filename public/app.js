@@ -26,6 +26,7 @@ const S = {
   groupHi: {
     member: localStorage.getItem('grm.groupMembers') !== '0',
     repo: localStorage.getItem('grm.groupRepos') !== '0',
+    team: localStorage.getItem('grm.groupTeams') !== '0', // scroll/zoom to highlighted teams
   },
   onlyInactive: {
     member: localStorage.getItem('grm.inactiveMembers') === '1',
@@ -541,6 +542,44 @@ function zoomToFit() {
   const w = org.scrollWidth;
   const h = org.scrollHeight;
   setZoom(Math.min(1, (tree.clientWidth - 8) / w, Math.max((tree.clientHeight - 8) / h, 0.5)));
+}
+
+// Bring every highlighted team into view. Tree view zooms in or out so they fill the panel
+// (within the 30–150% zoom range);
+// List view has no zoom, so it only scrolls. Either way the group is centred.
+function focusHighlighted() {
+  if (!S.sel || !S.groupHi.team) return;
+  const chart = S.teamView === 'chart';
+  const card = chart ? '.ocard' : '.tcard';
+  const tree = $('#teamTree');
+  const box = () => {
+    const cards = [...tree.querySelectorAll(`${card}.selected, ${card}.rel-direct, ${card}.rel-inherited`)];
+    if (!cards.length) return null;
+    const t = tree.getBoundingClientRect();
+    const rs = cards.map((c) => c.getBoundingClientRect());
+    const left = Math.min(...rs.map((r) => r.left)) - t.left + tree.scrollLeft;
+    const top = Math.min(...rs.map((r) => r.top)) - t.top + tree.scrollTop;
+    return { left, top, w: Math.max(...rs.map((r) => r.right)) - t.left + tree.scrollLeft - left, h: Math.max(...rs.map((r) => r.bottom)) - t.top + tree.scrollTop - top };
+  };
+  let b = box();
+  if (!b) return;
+  const pad = 24;
+  const fit = Math.min((tree.clientWidth - pad) / b.w, (tree.clientHeight - pad) / b.h);
+  if (chart && Math.abs(fit - 1) > 0.02) {
+    setZoom(S.zoom * fit);
+    b = box();
+  }
+  // Centre the group. When it is taller than the panel, centre on its key card instead:
+  // the selected team, else the first direct match (List view), or the top of the group (Tree view).
+  let top = b.top + b.h / 2 - tree.clientHeight / 2;
+  if (b.h > tree.clientHeight) {
+    const key = !chart && (tree.querySelector(`${card}.selected`) || tree.querySelector(`${card}.rel-direct`));
+    if (key) {
+      const r = key.getBoundingClientRect();
+      top = r.top - tree.getBoundingClientRect().top + tree.scrollTop + r.height / 2 - tree.clientHeight / 2;
+    } else top = b.top - pad / 2;
+  }
+  tree.scrollTo({ left: b.left + b.w / 2 - tree.clientWidth / 2, top, behavior: 'smooth' });
 }
 
 function teamNode(key, visible) {
@@ -1278,7 +1317,8 @@ document.addEventListener('click', async (e) => {
     const same = S.sel && S.sel.type === type && lc(S.sel.key) === lc(key);
     S.sel = same ? null : { type, key };
     if (!same && S.drawerTab !== 'inspector' && S.drawerOpen) S.drawerTab = 'inspector';
-    return render();
+    render();
+    return focusHighlighted();
   }
   if (elOf(e.target)?.closest('.board') && (S.sel || S.picked.member.size || S.picked.repo.size)) {
     S.sel = null;
@@ -1302,8 +1342,10 @@ document.addEventListener('change', (e) => {
   } else if (el.dataset.group) {
     const type = el.dataset.group;
     S.groupHi[type] = el.checked;
-    localStorage.setItem(type === 'member' ? 'grm.groupMembers' : 'grm.groupRepos', el.checked ? '1' : '0');
-    if (type === 'member') renderMembers(); else renderRepos();
+    localStorage.setItem({ member: 'grm.groupMembers', repo: 'grm.groupRepos', team: 'grm.groupTeams' }[type], el.checked ? '1' : '0');
+    if (type === 'member') renderMembers();
+    else if (type === 'repo') renderRepos();
+    else focusHighlighted();
   } else if (el.dataset.inactive) {
     const type = el.dataset.inactive;
     S.onlyInactive[type] = el.checked;
@@ -1555,6 +1597,7 @@ async function init() {
     $(`[data-inactive=${type}]`).checked = S.onlyInactive[type];
     $(`[data-group=${type}]`).checked = S.groupHi[type];
   }
+  $('[data-group=team]').checked = S.groupHi.team;
   $('#defaultPerm').innerHTML = PERMS.map((p) => `<option value="${p}" ${p === S.defaultPerm ? 'selected' : ''}>${PERM_LABEL[p]}</option>`).join('');
   try {
     const [{ model }] = await Promise.all([api('/api/model'), refreshStatus()]);

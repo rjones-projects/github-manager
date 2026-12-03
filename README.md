@@ -31,7 +31,7 @@ The **List / Tree** toggle at the top of the Teams column switches between two l
 - **List**: nested cards with every member and repository grant, permission dropdowns and inherited access.
 - **Tree**: a top-down org chart, one row per top-level team. Each card shows member avatars (maintainers ringed in purple) and its repository grants, strongest first, each with a permission dropdown. Click **+N more** to list every grant on a card. When all of a team's children are leaf teams, they stack vertically to keep the tree narrow. Use **−/+**, **Fit** or Ctrl + mouse wheel to zoom.
 
-Both views support the same drag and drop, and the app remembers which one you used last. To move around a large view, grab any empty area and drag it, or drag with the middle mouse button anywhere.
+Both views support the same drag and drop, and the app remembers which one you used last. With **Group highlighted** ticked in the Teams column (on by default), selecting something scrolls to centre the highlighted teams; the Tree view also zooms in or out so they fill the panel. To move around a large view, grab any empty area and drag it, or drag with the middle mouse button anywhere.
 
 Drag and drop:
 
