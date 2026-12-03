@@ -16,6 +16,23 @@ npm start
 
 There are no npm dependencies. The first run shows sample data so you can try the UI before connecting an organization.
 
+### With Docker
+
+The image is based on `node:22-alpine` and includes Terraform and git.
+
+```sh
+docker build -t idp-github-manager .
+
+export GITHUB_TOKEN=$(gh auth token)   # PowerShell: $env:GITHUB_TOKEN = gh auth token
+docker run --rm -p 4300:4300 -e GITHUB_TOKEN -v idp-github-manager:/work idp-github-manager
+# open http://localhost:4300
+```
+
+- **`/work` holds everything to keep:** the saved model (`/work/data/org.json`) and the Terraform folder with its local state (`/work/terraform`). Mount a volume or a host folder there, or the state is lost when the container is removed. To carry on from an existing local setup, mount a folder that contains your `data/org.json` as `data/` and your `terraform/` folder as `terraform/`.
+- **The token is only read from `GITHUB_TOKEN`.** The image has no `gh` CLI. Git uses the same token to fetch the module, through a credential helper that reads the variable each time, so the token is never written to disk.
+- **Build arguments:** `TERRAFORM_VERSION` (default `1.17.2`, at least `1.16.5`) and `NODE_VERSION` (default `22`). The Terraform download is checked against HashiCorp's published SHA-256 checksums.
+- The container runs as the unprivileged `node` user and listens on all interfaces inside the container. Publish it as `-p 127.0.0.1:4300:4300` to keep it local to your machine.
+
 ## Using the board
 
 | Column | What it holds |
@@ -91,6 +108,7 @@ Put any extra hand-written Terraform in other `.tf` files in `terraform/`; they 
 | `GITHUB_TOKEN` | `gh auth token` | Token used for import and passed to Terraform |
 | `PORT` / `HOST` | `4300` / `127.0.0.1` | Where the UI listens |
 | `TF_DIR` | `./terraform` | Terraform working directory |
+| `DATA_DIR` | `./data` | Folder for the saved model (`org.json`) |
 | `TF_MODULE_SOURCE` | `git::https://github.com/VFGROUP-NSE-NDPE/dne-pe-terraform-modules.git//terraform/github/github_repository?ref=main` | Where to load the `github_repository` module from. A local path is relative to `TF_DIR`, e.g. `../../dne-pe-terraform-modules/terraform/github/github_repository`. |
 | `GITHUB_GRAPHQL_URL` | `https://api.github.com/graphql` | For GitHub Enterprise Server (also set `GITHUB_BASE_URL` for the provider) |
 

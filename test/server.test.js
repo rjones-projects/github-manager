@@ -58,8 +58,10 @@ test('defaultOptions reads the environment', () => {
   assert.equal(d.tfDir, path.join(ROOT, 'terraform'));
   assert.equal(d.dataFile, path.join(ROOT, 'data', 'org.json'));
   assert.deepEqual(d.terraform, { cmd: 'terraform', args: [] });
-  const e = defaultOptions({ TF_DIR: 'x/tf', TF_MODULE_SOURCE: '../m' });
+  const e = defaultOptions({ TF_DIR: 'x/tf', TF_MODULE_SOURCE: '../m', DATA_DIR: 'x/data' });
   assert.equal(e.tfDir, path.resolve('x/tf'));
+  assert.equal(e.dataFile, path.resolve('x/data/org.json'));
+  assert.equal(e.sampleFile, path.join(ROOT, 'data', 'sample.json'));
   assert.equal(e.moduleSource, '../m');
   // these run the real terraform and gh: a version line or token if installed, otherwise null
   for (const v of [e.terraformVersion(), e.ghToken()]) assert.ok(v === null || (typeof v === 'string' && v.length > 0));

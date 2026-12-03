@@ -1,0 +1,13 @@
+# Only what the image needs; never local data, state or credentials.
+.git
+.gitignore
+.vscode
+.dockerignore
+Dockerfile
+node_modules
+terraform
+data/org.json
+test
+README.md
+*.log
+.env*

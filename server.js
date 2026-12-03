@@ -26,7 +26,7 @@ export function firstLine(cmd, args) {
 /** Default options, from the environment. */
 export function defaultOptions(env = process.env) {
   return {
-    dataFile: path.join(ROOT, 'data', 'org.json'),
+    dataFile: path.join(env.DATA_DIR ? path.resolve(env.DATA_DIR) : path.join(ROOT, 'data'), 'org.json'),
     sampleFile: path.join(ROOT, 'data', 'sample.json'),
     publicDir: path.join(ROOT, 'public'),
     tfDir: env.TF_DIR ? path.resolve(env.TF_DIR) : path.join(ROOT, 'terraform'),
